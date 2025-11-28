@@ -1,0 +1,81 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc:*)",
+      "Bash(tree:*)",
+      "Bash(find:*)",
+      "Bash(npm run check:*)",
+      "Bash(npm run build:*)",
+      "Bash(npm run dev)",
+      "Bash(pkill:*)",
+      "Bash(npm install:*)",
+      "Bash(npm uninstall:*)",
+      "Bash(npm run db:push:*)",
+      "Bash(printf:*)",
+      "Bash(npx drizzle-kit generate)",
+      "Bash(npx drizzle-kit migrate:*)",
+      "Bash(curl:*)",
+      "Skill(superpowers:brainstorming)",
+      "Bash(git log:*)",
+      "Bash(env)",
+      "WebSearch",
+      "WebFetch(domain:resend.com)",
+      "Bash(npx tsx:*)",
+      "Bash(npx drizzle-kit push:*)",
+      "Bash(yes:*)",
+      "Bash(psql:*)",
+      "Skill(superpowers:writing-plans)",
+      "WebFetch(domain:docs.stripe.com)",
+      "Skill(superpowers:subagent-driven-development)",
+      "Skill(superpowers:executing-plans)",
+      "Bash(lsof:*)",
+      "Bash(xargs kill:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Skill(superpowers:systematic-debugging)",
+      "Skill(superpowers:requesting-code-review)",
+      "Bash(mkdir:*)",
+      "Bash(npm test:*)",
+      "Bash(cat:*)",
+      "Bash(git config:*)",
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__get-library-docs",
+      "WebFetch(domain:stackoverflow.com)",
+      "WebFetch(domain:blog.termian.dev)",
+      "WebFetch(domain:blog.sequin.io)",
+      "mcp__vibe-check__vibe_check",
+      "Bash(npm run test:frontend:*)",
+      "WebFetch(domain:platform.openai.com)",
+      "WebFetch(domain:www.npmjs.com)",
+      "WebFetch(domain:docs.replit.com)",
+      "WebFetch(domain:coolify.io)",
+      "Bash(nul)",
+      "Bash(stripe --version:*)",
+      "Bash(\"C:\\stripe\\stripe.exe\" listen --forward-to localhost:5000/api/billing/webhook)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(taskkill:*)",
+      "Bash(dir /b /s *.md 2)",
+      "Bash(dir:*)",
+      "Skill(superpowers:using-superpowers)",
+      "Bash(npm run setup:*)",
+      "Bash(Copy-Item \"D:\\Videos\\NoCodeReviews\\GitHub\\NoCodeReviews-SaaS-Boilerplate\\scripts\\setup.js\" \"D:\\Videos\\NoCodeReviews\\GitHub\\saastest2\\scripts\"\" -Force; Copy-Item \"D:VideosNoCodeReviewsGitHubNoCodeReviews-SaaS-Boilerplatescriptsneon-setup.js\" \"D:VideosNoCodeReviewsGitHubsaastest2scripts\"\" -Force)",
+      "Bash(NEON_API_KEY=\"napi_zg3cq0nknve4fuy53eylkmg7825lnyjpt3tgfjmi05h6jp2414cfp4eiv2h5bmka\" NEON_ORG_ID=\"org-misty-shape-49539233\" node:*)"
+    ],
+    "deny": [],
+    "ask": []
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if command -v osascript >/dev/null 2>&1; then osascript -e 'display notification \"Tool: $CLAUDE_TOOL_NAME completed\" with title \"Claude Code\"'; elif command -v notify-send >/dev/null 2>&1; then notify-send 'Claude Code' \"Tool: $CLAUDE_TOOL_NAME completed\"; fi"
+          }
+        ]
+      }
+    ]
+  }
+}

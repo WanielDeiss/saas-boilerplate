@@ -1,0 +1,556 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen } from '@/test-utils';
+import userEvent from '@testing-library/user-event';
+import { CurrentPlan } from './CurrentPlan';
+import * as billingHooks from '../hooks/use-billing-api';
+import * as authHooks from '@/shared/hooks/use-auth';
+import { mockSubscriptionScenarios } from '../__tests__/fixtures/billing-mocks';
+import type { UserWithSubscription } from '@shared/schema';
+
+// Mock the hooks
+vi.mock('../hooks/use-billing-api');
+vi.mock('@/shared/hooks/use-auth');
+
+describe('CurrentPlan Component', () => {
+  const mockCreatePortalSession = {
+    mutate: vi.fn(),
+    isPending: false,
+  };
+
+  const mockCancelSubscription = {
+    mutate: vi.fn(),
+    isPending: false,
+  };
+
+  const mockUpdatePlan = {
+    mutateAsync: vi.fn(),
+    isPending: false,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    // Mock billing hooks with default values
+    vi.spyOn(billingHooks, 'useCreatePortalSession').mockReturnValue(mockCreatePortalSession as any);
+    vi.spyOn(billingHooks, 'useCancelSubscription').mockReturnValue(mockCancelSubscription as any);
+    vi.spyOn(billingHooks, 'useUpdateSubscriptionPlan').mockReturnValue(mockUpdatePlan as any);
+  });
+
+  describe('Free Plan', () => {
+    it('should render free tier badge', () => {
+      const freeUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.free,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: freeUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for "Free" badge
+      expect(screen.getByText('Free')).toBeInTheDocument();
+    });
+
+    it('should show upgrade CTA for free users', () => {
+      const freeUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.free,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: freeUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for upgrade message
+      expect(screen.getByText(/You're on the free plan/i)).toBeInTheDocument();
+      expect(screen.getByText(/Upgrade to unlock more features/i)).toBeInTheDocument();
+
+      // Check for "View Plans" button
+      expect(screen.getByRole('button', { name: /View Plans/i })).toBeInTheDocument();
+    });
+
+    it('should not show manage billing button for free tier', () => {
+      const freeUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.free,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: freeUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Manage Billing button should NOT be present
+      expect(screen.queryByRole('button', { name: /Manage Billing/i })).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Pro Plan', () => {
+    it('should render pro tier badge', () => {
+      const proUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activePro,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: proUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for "Pro" badge
+      expect(screen.getByText('Pro')).toBeInTheDocument();
+    });
+
+    it('should show active status', () => {
+      const proUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activePro,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: proUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for "Active" status in the status section
+      expect(screen.getByText('Status')).toBeInTheDocument();
+      expect(screen.getByText('Active')).toBeInTheDocument();
+    });
+
+    it('should show manage billing button', () => {
+      const proUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activePro,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: proUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for "Manage Billing" button
+      expect(screen.getByRole('button', { name: /Manage Billing/i })).toBeInTheDocument();
+    });
+
+    it('should show billing interval (monthly)', () => {
+      const proUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activePro,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: proUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for billing interval section
+      expect(screen.getByText('Billing Interval')).toBeInTheDocument();
+
+      // Check for Monthly and Yearly buttons
+      const monthlyButton = screen.getByRole('button', { name: /Monthly/i });
+      const yearlyButton = screen.getByRole('button', { name: /Yearly/i });
+
+      expect(monthlyButton).toBeInTheDocument();
+      expect(yearlyButton).toBeInTheDocument();
+    });
+
+    it('should show billing interval (yearly)', () => {
+      const proUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activeProYearly,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: proUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for billing interval section
+      expect(screen.getByText('Billing Interval')).toBeInTheDocument();
+
+      // Check for Monthly and Yearly buttons
+      const monthlyButton = screen.getByRole('button', { name: /Monthly/i });
+      const yearlyButton = screen.getByRole('button', { name: /Yearly/i });
+
+      expect(monthlyButton).toBeInTheDocument();
+      expect(yearlyButton).toBeInTheDocument();
+    });
+
+    it('should display renewal date', () => {
+      const proUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activePro,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: proUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for renewal date section
+      expect(screen.getByText('Renewal Date')).toBeInTheDocument();
+    });
+  });
+
+  describe('Enterprise Plan', () => {
+    it('should render enterprise tier badge', () => {
+      const enterpriseUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activeEnterprise,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: enterpriseUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for "Enterprise" badge
+      expect(screen.getByText('Enterprise')).toBeInTheDocument();
+    });
+
+    it('should show manage billing button for enterprise tier', () => {
+      const enterpriseUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activeEnterprise,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: enterpriseUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for "Manage Billing" button
+      expect(screen.getByRole('button', { name: /Manage Billing/i })).toBeInTheDocument();
+    });
+  });
+
+  describe('Special Status Cases', () => {
+    it('should show trial badge for trialing subscription', () => {
+      const trialingUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.trialing,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: trialingUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for "Trial" badge
+      const trialBadges = screen.getAllByText('Trial');
+      expect(trialBadges.length).toBeGreaterThan(0);
+    });
+
+    it('should show payment failed badge for past_due subscription', () => {
+      const pastDueUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.pastDue,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: pastDueUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for "Payment Failed" badge - there are multiple instances (badge and status)
+      const paymentFailedElements = screen.getAllByText('Payment Failed');
+      expect(paymentFailedElements.length).toBeGreaterThan(0);
+    });
+
+    it('should show cancellation notice for canceled subscription', () => {
+      const canceledUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.canceledPro,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: canceledUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for cancellation notice with date
+      expect(screen.getByText(/Cancels/i)).toBeInTheDocument();
+    });
+  });
+
+  describe('No User', () => {
+    it('should return null when user is not available', () => {
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: null,
+        isAuthenticated: false,
+      } as any);
+
+      const { container } = render(<CurrentPlan />);
+
+      // Component should not render anything
+      expect(container.firstChild).toBeNull();
+    });
+  });
+
+  describe('Scheduled Plan Changes', () => {
+    it('should show notification for scheduled downgrade to free', () => {
+      const userWithScheduledDowngrade: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.scheduledDowngradeToFree,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: userWithScheduledDowngrade as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for scheduled change notification
+      expect(screen.getByText('Scheduled Change')).toBeInTheDocument();
+      expect(screen.getByText(/Your plan will change to/i)).toBeInTheDocument();
+      expect(screen.getByText('Free')).toBeInTheDocument();
+    });
+
+    it('should show notification for scheduled interval change', () => {
+      const userWithScheduledInterval: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.scheduledIntervalChange,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: userWithScheduledInterval as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      // Check for scheduled interval change notification
+      expect(screen.getByText('Scheduled Change')).toBeInTheDocument();
+      expect(screen.getByText(/Your billing interval will change to/i)).toBeInTheDocument();
+      expect(screen.getByText('yearly')).toBeInTheDocument();
+    });
+  });
+
+  describe('User Interactions', () => {
+    it('should call manage billing portal mutation when clicking Manage Billing', async () => {
+      const user = userEvent.setup();
+      const mockMutate = vi.fn();
+      const mockPortalSession = {
+        mutate: mockMutate,
+        isPending: false,
+      };
+
+      vi.spyOn(billingHooks, 'useCreatePortalSession').mockReturnValue(mockPortalSession as any);
+
+      const proUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activePro,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: proUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      const manageBillingButton = screen.getByRole('button', { name: /Manage Billing/i });
+      await user.click(manageBillingButton);
+
+      // Verify mutation was called
+      expect(mockMutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('should call cancel subscription mutation when clicking Cancel Plan', async () => {
+      const user = userEvent.setup();
+      const mockMutate = vi.fn();
+      const mockCancelSubscription = {
+        mutate: mockMutate,
+        isPending: false,
+      };
+
+      vi.spyOn(billingHooks, 'useCancelSubscription').mockReturnValue(mockCancelSubscription as any);
+
+      // Mock window.confirm to return true
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+
+      const proUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activePro,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: proUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      const cancelButton = screen.getByRole('button', { name: /Cancel Subscription/i });
+      await user.click(cancelButton);
+
+      // Verify confirm dialog was shown
+      expect(confirmSpy).toHaveBeenCalledWith('Are you sure you want to cancel your subscription?');
+
+      // Verify mutation was called with true (cancelAtPeriodEnd)
+      expect(mockMutate).toHaveBeenCalledWith(true);
+      expect(mockMutate).toHaveBeenCalledTimes(1);
+
+      confirmSpy.mockRestore();
+    });
+
+    it('should call resume subscription mutation when clicking Resume Plan', async () => {
+      const user = userEvent.setup();
+      const mockMutate = vi.fn();
+      const mockResumeSubscription = {
+        mutate: mockMutate,
+        isPending: false,
+      };
+
+      vi.spyOn(billingHooks, 'useCancelSubscription').mockReturnValue(mockResumeSubscription as any);
+
+      const canceledUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.canceledPro,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: canceledUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      const resumeButton = screen.getByRole('button', { name: /Resume Subscription/i });
+      await user.click(resumeButton);
+
+      // Verify mutation was called with false (resume subscription)
+      expect(mockMutate).toHaveBeenCalledWith(false);
+      expect(mockMutate).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not call cancel subscription if user cancels confirmation dialog', async () => {
+      const user = userEvent.setup();
+      const mockMutate = vi.fn();
+      const mockCancelSubscription = {
+        mutate: mockMutate,
+        isPending: false,
+      };
+
+      vi.spyOn(billingHooks, 'useCancelSubscription').mockReturnValue(mockCancelSubscription as any);
+
+      // Mock window.confirm to return false (user cancels)
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
+
+      const proUser: Partial<UserWithSubscription> = {
+        id: 'user-123',
+        email: 'test@example.com',
+        firstName: 'Test',
+        lastName: 'User',
+        subscription: mockSubscriptionScenarios.activePro,
+      };
+
+      vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+        user: proUser as UserWithSubscription,
+        isAuthenticated: true,
+      } as any);
+
+      render(<CurrentPlan />);
+
+      const cancelButton = screen.getByRole('button', { name: /Cancel Subscription/i });
+      await user.click(cancelButton);
+
+      // Verify confirm dialog was shown
+      expect(confirmSpy).toHaveBeenCalledWith('Are you sure you want to cancel your subscription?');
+
+      // Verify mutation was NOT called
+      expect(mockMutate).not.toHaveBeenCalled();
+
+      confirmSpy.mockRestore();
+    });
+  });
+});

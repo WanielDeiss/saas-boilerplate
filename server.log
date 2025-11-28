@@ -1,0 +1,35 @@
+
+> rest-express@1.0.0 start
+> node -r dotenv/config dist/index.js
+
+The `fetchConnectionCache` option is deprecated (now always `true`)
+[Email] ✅ Resend configured with verified domain: noreply@saasboilerplate.nocodereviews.com
+[Billing] ✅ Stripe configured in test mode
+[Billing] ✅ All price IDs configured
+[Billing Config] ✅ All price IDs configured
+[AgentService] OpenAI Agents SDK initialized
+[Database] Testing connection...
+[Database] ✅ Connection established
+[Database] ✅ Connection test successful
+[Auth] Initialized provider: Email/Password
+[Auth] Email/Password provider initialized
+[Routes] Using auth provider: Email/Password
+[SupportChat] Initialized with model: gpt-4o-mini
+[Auth Cleanup] Starting cleanup job (interval: 86400000ms)
+4:02:15 PM [express] serving on localhost:5000
+4:02:29 PM [express] GET /api/health 200 in 130ms :: {"status":"healthy","timestamp":"2025-11-24T15:…
+4:02:33 PM [express] GET /api/ping 200 in 1ms :: {"status":"ok","timestamp":"2025-11-24T15:02:33.120…
+[Database] Connection removed from pool
+[Session Pool] ✅ Connected using standard pg driver
+[2m16:26:53[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to load url /src/main.tsx?v=UyKmHJXpCU5TBcW3xeWUC (resolved id: /src/main.tsx?v=UyKmHJXpCU5TBcW3xeWUC). Does the file exist?
+[Session Pool] ✅ Connected using standard pg driver
+[Session Pool] ✅ Connected using standard pg driver
+[2m16:26:54[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to load url /src/main.tsx?v=MRJ1Tl5VpuINhNgm7_BNH (resolved id: /src/main.tsx?v=MRJ1Tl5VpuINhNgm7_BNH). Does the file exist?
+[Session Pool] ✅ Connected using standard pg driver
+[2m16:28:38[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to load url /src/main.tsx?v=Es_ibZPlQ5BZvlvMs6uW8 (resolved id: /src/main.tsx?v=Es_ibZPlQ5BZvlvMs6uW8). Does the file exist?
+[Session Pool] ✅ Connected using standard pg driver
+[Session Pool] ✅ Connected using standard pg driver
+[2m16:28:39[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to load url /src/main.tsx?v=LrrsDk1wdmazRKfMc3sYg (resolved id: /src/main.tsx?v=LrrsDk1wdmazRKfMc3sYg). Does the file exist?
+[2m16:28:51[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to load url /src/main.tsx?v=IQIVCV7aD9gtmWqP7_RxO (resolved id: /src/main.tsx?v=IQIVCV7aD9gtmWqP7_RxO). Does the file exist?
+[2m16:28:51[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to load url /src/main.tsx?v=EpkP1M7nfALnzsnKC9KN9 (resolved id: /src/main.tsx?v=EpkP1M7nfALnzsnKC9KN9). Does the file exist?
+[2m16:28:52[22m [31m[1m[vite][22m[39m Pre-transform error: Failed to load url /src/main.tsx?v=T12jaQA0BzuncRw6MgUMe (resolved id: /src/main.tsx?v=T12jaQA0BzuncRw6MgUMe). Does the file exist?

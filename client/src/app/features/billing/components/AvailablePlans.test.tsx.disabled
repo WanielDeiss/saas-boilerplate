@@ -1,0 +1,633 @@
+// @vitest-environment jsdom
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { render, screen, waitFor } from '@/test-utils';
+import userEvent from '@testing-library/user-event';
+import { AvailablePlans } from './AvailablePlans';
+import * as billingHooks from '../hooks/use-billing-api';
+import * as authHooks from '@/shared/hooks/use-auth';
+import { mockSubscriptionScenarios } from '../__tests__/fixtures/billing-mocks';
+
+// Mock the hooks
+vi.mock('../hooks/use-billing-api');
+vi.mock('@/shared/hooks/use-auth');
+
+describe('AvailablePlans Component', () => {
+  const mockCreateCheckoutSession = vi.fn();
+  const mockValidatePlanChange = vi.fn();
+  const mockUpdatePlan = vi.fn();
+  const mockPreviewUpgrade = vi.fn();
+
+  const mockPricesData = {
+    free: {
+      price: 0,
+      description: 'Perfect for getting started',
+      features: ['100 API calls per month', '1 GB storage', 'Basic support'],
+      limits: { apiCalls: 100, storage: 1 },
+    },
+    pro: {
+      priceMonthly: 29,
+      priceYearly: 290,
+      priceIdMonthly: 'price_pro_monthly',
+      priceIdYearly: 'price_pro_yearly',
+      currency: 'usd',
+      description: 'For professionals',
+      features: ['10,000 API calls per month', '100 GB storage', 'Priority support', '14-day free trial'],
+      limits: { apiCalls: 10000, storage: 100 },
+      savingsPercent: 17,
+    },
+    enterprise: {
+      price: 'Custom',
+      priceId: null,
+      currency: 'usd',
+      description: 'For large organizations',
+      features: ['Unlimited API calls', 'Unlimited storage', 'Dedicated support', 'SLA guarantee'],
+      limits: { apiCalls: -1, storage: -1 },
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+
+    // Mock auth
+    vi.spyOn(authHooks, 'useAuth').mockReturnValue({
+      user: { id: 'user-123', email: 'test@example.com', firstName: 'Test', lastName: 'User' },
+      isAuthenticated: true,
+    } as any);
+
+    // Mock billing mutations with default values
+    vi.spyOn(billingHooks, 'useCreateCheckoutSession').mockReturnValue({
+      mutate: mockCreateCheckoutSession,
+      isPending: false,
+    } as any);
+
+    vi.spyOn(billingHooks, 'useValidatePlanChange').mockReturnValue({
+      mutateAsync: mockValidatePlanChange,
+      isPending: false,
+    } as any);
+
+    vi.spyOn(billingHooks, 'useUpdateSubscriptionPlan').mockReturnValue({
+      mutateAsync: mockUpdatePlan,
+      isPending: false,
+    } as any);
+
+    vi.spyOn(billingHooks, 'usePreviewUpgrade').mockReturnValue({
+      mutateAsync: mockPreviewUpgrade,
+      isPending: false,
+    } as any);
+
+    // Mock prices data (not loading)
+    vi.spyOn(billingHooks, 'usePrices').mockReturnValue({
+      data: mockPricesData,
+      isLoading: false,
+    } as any);
+
+    // Mock subscription data
+    vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+      data: mockSubscriptionScenarios.free,
+      isLoading: false,
+    } as any);
+  });
+
+  describe('Plan Display', () => {
+    it('should render all three plan tiers', () => {
+      render(<AvailablePlans />);
+
+      // Check for all three plan names
+      expect(screen.getByText('Free')).toBeInTheDocument();
+      expect(screen.getByText('Pro')).toBeInTheDocument();
+      expect(screen.getByText('Enterprise')).toBeInTheDocument();
+    });
+
+    it('should display plan features for all tiers', () => {
+      render(<AvailablePlans />);
+
+      // Free plan features
+      expect(screen.getByText('100 API calls per month')).toBeInTheDocument();
+      expect(screen.getByText('1 GB storage')).toBeInTheDocument();
+      expect(screen.getByText('Basic support')).toBeInTheDocument();
+
+      // Pro plan features
+      expect(screen.getByText('10,000 API calls per month')).toBeInTheDocument();
+      expect(screen.getByText('100 GB storage')).toBeInTheDocument();
+      expect(screen.getByText('Priority support')).toBeInTheDocument();
+      expect(screen.getByText('14-day free trial')).toBeInTheDocument();
+
+      // Enterprise plan features
+      expect(screen.getByText('Unlimited API calls')).toBeInTheDocument();
+      expect(screen.getByText('Unlimited storage')).toBeInTheDocument();
+      expect(screen.getByText('Dedicated support')).toBeInTheDocument();
+      expect(screen.getByText('SLA guarantee')).toBeInTheDocument();
+    });
+
+    it('should show pricing for each plan', () => {
+      render(<AvailablePlans />);
+
+      // Free plan - $0
+      expect(screen.getByText('$0')).toBeInTheDocument();
+
+      // Pro plan - $29 (monthly by default)
+      expect(screen.getByText('$29')).toBeInTheDocument();
+
+      // Enterprise plan - Custom pricing
+      expect(screen.getByText('Custom')).toBeInTheDocument();
+    });
+
+    it('should show loading state when prices are loading', () => {
+      vi.spyOn(billingHooks, 'usePrices').mockReturnValue({
+        data: undefined,
+        isLoading: true,
+      } as any);
+
+      render(<AvailablePlans />);
+
+      expect(screen.getByText('Loading pricing from Stripe...')).toBeInTheDocument();
+    });
+  });
+
+  describe('Billing Interval Toggle', () => {
+    it('should show monthly/yearly toggle', () => {
+      render(<AvailablePlans />);
+
+      expect(screen.getByRole('button', { name: /Monthly/i })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Yearly/i })).toBeInTheDocument();
+    });
+
+    it('should switch pricing when toggling to yearly', async () => {
+      const user = userEvent.setup();
+
+      render(<AvailablePlans />);
+
+      // Initially shows monthly pricing ($29)
+      expect(screen.getByText('$29')).toBeInTheDocument();
+
+      // Click yearly toggle
+      const yearlyButton = screen.getByRole('button', { name: /Yearly/i });
+      await user.click(yearlyButton);
+
+      // Should now show yearly pricing ($290)
+      expect(screen.getByText('$290')).toBeInTheDocument();
+    });
+
+    it('should show savings badge for yearly billing', async () => {
+      const user = userEvent.setup();
+
+      render(<AvailablePlans />);
+
+      // Click yearly toggle
+      const yearlyButton = screen.getByRole('button', { name: /Yearly/i });
+      await user.click(yearlyButton);
+
+      // Should show savings badge
+      expect(screen.getByText(/Save 17%/i)).toBeInTheDocument();
+    });
+
+    it('should update billing interval display (mo vs yr)', async () => {
+      const user = userEvent.setup();
+
+      render(<AvailablePlans />);
+
+      // Initially shows "/mo"
+      expect(screen.getAllByText(/\/mo/i).length).toBeGreaterThan(0);
+
+      // Click yearly toggle
+      const yearlyButton = screen.getByRole('button', { name: /Yearly/i });
+      await user.click(yearlyButton);
+
+      // Should now show "/yr"
+      expect(screen.getAllByText(/\/yr/i).length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('Current Plan Indicator', () => {
+    it('should show "Current" badge for free tier user', () => {
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.free,
+        isLoading: false,
+      } as any);
+
+      render(<AvailablePlans />);
+
+      // Should have "Current" badge on Free plan
+      const freePlanCard = screen.getByText('Free').closest('.p-6');
+      expect(freePlanCard).toBeInTheDocument();
+      expect(screen.getByText('Current')).toBeInTheDocument();
+    });
+
+    it('should show "Current" badge for pro tier user on monthly plan', () => {
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.activePro,
+        isLoading: false,
+      } as any);
+
+      render(<AvailablePlans />);
+
+      // Should have "Current" badge (there are multiple badges, one for tier)
+      expect(screen.getByText('Current')).toBeInTheDocument();
+    });
+
+    it('should show "Current" badge for pro tier user on yearly plan when yearly is selected', async () => {
+      const user = userEvent.setup();
+
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.activeProYearly,
+        isLoading: false,
+      } as any);
+
+      render(<AvailablePlans />);
+
+      // Click yearly toggle
+      const yearlyButton = screen.getByRole('button', { name: /Yearly/i });
+      await user.click(yearlyButton);
+
+      // Should show "Current" badge
+      expect(screen.getByText('Current')).toBeInTheDocument();
+    });
+
+    it('should disable current plan button', () => {
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.free,
+        isLoading: false,
+      } as any);
+
+      render(<AvailablePlans />);
+
+      // Free plan button should show "Current Plan" and be disabled
+      const currentPlanButton = screen.getByRole('button', { name: /Current Plan/i });
+      expect(currentPlanButton).toBeDisabled();
+    });
+  });
+
+  describe('Upgrade Buttons', () => {
+    it('should call validatePlanChange and checkout session when clicking upgrade from free plan', async () => {
+      const user = userEvent.setup();
+
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.free,
+        isLoading: false,
+      } as any);
+
+      mockValidatePlanChange.mockResolvedValue({
+        action: 'NEW_SUBSCRIPTION',
+        message: 'Create new subscription',
+      });
+
+      render(<AvailablePlans />);
+
+      // Click "Upgrade" button on Pro plan
+      const upgradeButtons = screen.getAllByRole('button', { name: /Upgrade/i });
+      const proUpgradeButton = upgradeButtons[0]; // First upgrade button is Pro
+      await user.click(proUpgradeButton);
+
+      // Should call validate first
+      await waitFor(() => {
+        expect(mockValidatePlanChange).toHaveBeenCalledWith({
+          tier: 'pro',
+          billingInterval: 'monthly',
+        });
+      });
+
+      // Then call checkout
+      await waitFor(() => {
+        expect(mockCreateCheckoutSession).toHaveBeenCalledWith({
+          priceId: 'price_pro_monthly',
+          tier: 'pro',
+          billingInterval: 'monthly',
+          trialPeriodDays: 14,
+        });
+      });
+    });
+
+    it('should show proration preview modal when upgrading to higher tier', async () => {
+      const user = userEvent.setup();
+
+      // Mock Enterprise with priceId so upgrade is enabled
+      const pricesWithEnterprise = {
+        ...mockPricesData,
+        enterprise: {
+          ...mockPricesData.enterprise,
+          priceId: 'price_enterprise_monthly',
+        },
+      };
+
+      vi.spyOn(billingHooks, 'usePrices').mockReturnValue({
+        data: pricesWithEnterprise,
+        isLoading: false,
+      } as any);
+
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.activePro,
+        isLoading: false,
+      } as any);
+
+      mockValidatePlanChange.mockResolvedValue({
+        action: 'UPGRADE',
+        message: 'Upgrade available',
+      });
+
+      mockPreviewUpgrade.mockResolvedValue({
+        proratedAmount: 70,
+        currency: 'usd',
+        periodEnd: '2024-02-01',
+        effectiveDate: '2024-01-15',
+        newTier: 'ultra',
+        newBillingInterval: 'monthly',
+      });
+
+      render(<AvailablePlans />);
+
+      // When user is on Pro plan: Free shows "Downgrade", Pro shows "Current Plan", Enterprise shows "Upgrade"
+      const upgradeButton = screen.getByRole('button', { name: 'Upgrade' });
+      await user.click(upgradeButton);
+
+      // Should show proration preview modal (use getAllByRole to find the heading)
+      await waitFor(() => {
+        const heading = screen.getByRole('heading', { name: 'Confirm Upgrade' });
+        expect(heading).toBeInTheDocument();
+        expect(screen.getByText(/You'll be charged now for the prorated amount:/i)).toBeInTheDocument();
+        expect(screen.getByText(/USD 70.00/i)).toBeInTheDocument();
+      });
+    });
+
+    it('should confirm upgrade when clicking confirm in proration modal', async () => {
+      const user = userEvent.setup();
+
+      // Mock Enterprise with priceId
+      const pricesWithEnterprise = {
+        ...mockPricesData,
+        enterprise: {
+          ...mockPricesData.enterprise,
+          priceId: 'price_enterprise_monthly',
+        },
+      };
+
+      vi.spyOn(billingHooks, 'usePrices').mockReturnValue({
+        data: pricesWithEnterprise,
+        isLoading: false,
+      } as any);
+
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.activePro,
+        isLoading: false,
+      } as any);
+
+      mockValidatePlanChange.mockResolvedValue({
+        action: 'UPGRADE',
+        message: 'Upgrade available',
+      });
+
+      mockPreviewUpgrade.mockResolvedValue({
+        proratedAmount: 70,
+        currency: 'usd',
+        periodEnd: '2024-02-01',
+        effectiveDate: '2024-01-15',
+        newTier: 'ultra',
+        newBillingInterval: 'monthly',
+      });
+
+      render(<AvailablePlans />);
+
+      // Click "Upgrade" button
+      const upgradeButton = screen.getByRole('button', { name: 'Upgrade' });
+      await user.click(upgradeButton);
+
+      // Wait for modal to appear
+      await waitFor(() => {
+        const heading = screen.getByRole('heading', { name: 'Confirm Upgrade' });
+        expect(heading).toBeInTheDocument();
+      });
+
+      // Click "Confirm Upgrade" button
+      const confirmButton = screen.getByRole('button', { name: /Confirm Upgrade/i });
+      await user.click(confirmButton);
+
+      // Should call updatePlan mutation
+      await waitFor(() => {
+        expect(mockUpdatePlan).toHaveBeenCalledWith({
+          tier: 'ultra',
+          billingInterval: 'monthly',
+        });
+      });
+    });
+
+    it('should cancel upgrade when clicking cancel in proration modal', async () => {
+      const user = userEvent.setup();
+
+      // Mock Enterprise with priceId
+      const pricesWithEnterprise = {
+        ...mockPricesData,
+        enterprise: {
+          ...mockPricesData.enterprise,
+          priceId: 'price_enterprise_monthly',
+        },
+      };
+
+      vi.spyOn(billingHooks, 'usePrices').mockReturnValue({
+        data: pricesWithEnterprise,
+        isLoading: false,
+      } as any);
+
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.activePro,
+        isLoading: false,
+      } as any);
+
+      mockValidatePlanChange.mockResolvedValue({
+        action: 'UPGRADE',
+        message: 'Upgrade available',
+      });
+
+      mockPreviewUpgrade.mockResolvedValue({
+        proratedAmount: 70,
+        currency: 'usd',
+        periodEnd: '2024-02-01',
+        effectiveDate: '2024-01-15',
+        newTier: 'ultra',
+        newBillingInterval: 'monthly',
+      });
+
+      render(<AvailablePlans />);
+
+      // Click "Upgrade" button
+      const upgradeButton = screen.getByRole('button', { name: 'Upgrade' });
+      await user.click(upgradeButton);
+
+      // Wait for modal to appear
+      await waitFor(() => {
+        const heading = screen.getByRole('heading', { name: 'Confirm Upgrade' });
+        expect(heading).toBeInTheDocument();
+      });
+
+      // Click "Cancel" button
+      const cancelButton = screen.getByRole('button', { name: /Cancel/i });
+      await user.click(cancelButton);
+
+      // Modal should close (no longer in document)
+      await waitFor(() => {
+        expect(screen.queryByRole('heading', { name: 'Confirm Upgrade' })).not.toBeInTheDocument();
+      });
+
+      // Should NOT call updatePlan
+      expect(mockUpdatePlan).not.toHaveBeenCalled();
+    });
+
+    it('should show "Contact Sales" button for Enterprise plan without priceId', () => {
+      render(<AvailablePlans />);
+
+      // Enterprise plan should have "Contact Sales" button
+      expect(screen.getByRole('button', { name: /Contact Sales/i })).toBeInTheDocument();
+    });
+
+    it('should disable "Contact Sales" button for Enterprise plan', () => {
+      render(<AvailablePlans />);
+
+      const contactSalesButton = screen.getByRole('button', { name: /Contact Sales/i });
+      expect(contactSalesButton).toBeDisabled();
+    });
+
+    it('should show downgrade button for free plan when user is on paid tier', () => {
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.activePro,
+        isLoading: false,
+      } as any);
+
+      render(<AvailablePlans />);
+
+      // Should show "Downgrade" button on Free plan
+      const downgradeButton = screen.getByRole('button', { name: 'Downgrade' });
+      expect(downgradeButton).toBeInTheDocument();
+
+      // Note: The component currently returns early for free tier clicks (line 59)
+      // Downgrade to free is not implemented in the UI handler
+      // This would likely be handled through the Manage Billing portal or Cancel Subscription
+    });
+  });
+
+  describe('Edge Cases', () => {
+    it('should not call handlePlanClick for free tier when user is already on free plan', async () => {
+      const user = userEvent.setup();
+
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.free,
+        isLoading: false,
+      } as any);
+
+      render(<AvailablePlans />);
+
+      // Free plan button should show "Current Plan" and be disabled
+      const currentPlanButton = screen.getByRole('button', { name: /Current Plan/i });
+      expect(currentPlanButton).toBeDisabled();
+
+      // Click should not trigger any actions
+      await user.click(currentPlanButton);
+
+      expect(mockValidatePlanChange).not.toHaveBeenCalled();
+      expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+    });
+
+    it('should handle SAME_PLAN validation result', async () => {
+      const user = userEvent.setup();
+
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.activePro,
+        isLoading: false,
+      } as any);
+
+      mockValidatePlanChange.mockResolvedValue({
+        action: 'SAME_PLAN',
+        message: 'Already on this plan',
+      });
+
+      render(<AvailablePlans />);
+
+      // Click Pro plan button (should be "Current Plan" but let's test the handler)
+      const upgradeButtons = screen.getAllByRole('button');
+      const proButton = upgradeButtons.find(btn => btn.textContent?.includes('Current Plan'));
+
+      if (proButton && !proButton.hasAttribute('disabled')) {
+        await user.click(proButton);
+      }
+
+      // Should not call checkout or updatePlan
+      await waitFor(() => {
+        expect(mockCreateCheckoutSession).not.toHaveBeenCalled();
+        expect(mockUpdatePlan).not.toHaveBeenCalled();
+      });
+    });
+
+    it('should use yearly pricing when yearly toggle is selected', async () => {
+      const user = userEvent.setup();
+
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.free,
+        isLoading: false,
+      } as any);
+
+      mockValidatePlanChange.mockResolvedValue({
+        action: 'NEW_SUBSCRIPTION',
+        message: 'Create new subscription',
+      });
+
+      render(<AvailablePlans />);
+
+      // Click yearly toggle
+      const yearlyButton = screen.getByRole('button', { name: /Yearly/i });
+      await user.click(yearlyButton);
+
+      // Click Pro upgrade button
+      const upgradeButtons = screen.getAllByRole('button', { name: /Upgrade/i });
+      await user.click(upgradeButtons[0]);
+
+      // Should use yearly price ID
+      await waitFor(() => {
+        expect(mockCreateCheckoutSession).toHaveBeenCalledWith({
+          priceId: 'price_pro_yearly',
+          tier: 'pro',
+          billingInterval: 'yearly',
+          trialPeriodDays: 14,
+        });
+      });
+    });
+
+    it('should fallback to tier + billingInterval if priceId is not found', async () => {
+      const user = userEvent.setup();
+
+      // Mock prices without priceId
+      vi.spyOn(billingHooks, 'usePrices').mockReturnValue({
+        data: {
+          ...mockPricesData,
+          pro: {
+            ...mockPricesData.pro,
+            priceIdMonthly: null,
+            priceIdYearly: null,
+          },
+        },
+        isLoading: false,
+      } as any);
+
+      vi.spyOn(billingHooks, 'useSubscription').mockReturnValue({
+        data: mockSubscriptionScenarios.free,
+        isLoading: false,
+      } as any);
+
+      mockValidatePlanChange.mockResolvedValue({
+        action: 'NEW_SUBSCRIPTION',
+        message: 'Create new subscription',
+      });
+
+      render(<AvailablePlans />);
+
+      // Click Pro upgrade button
+      const upgradeButtons = screen.getAllByRole('button', { name: /Upgrade/i });
+      await user.click(upgradeButtons[0]);
+
+      // Should fallback to tier + billingInterval
+      await waitFor(() => {
+        expect(mockCreateCheckoutSession).toHaveBeenCalledWith({
+          tier: 'pro',
+          billingInterval: 'monthly',
+          trialPeriodDays: 14,
+        });
+      });
+    });
+  });
+});
